@@ -7,16 +7,18 @@
     <div class="col">
         <div class="row">
             <div class="col" style="height: 780px; padding: 10px;" @ontouchstart="TouchStart" @ontouchend="TouchEnd">
-                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;"></div>
+                <div style="position: absolute; top: 70px; left: 120px; width: 270px; height: 520px; z-index: 10;"></div>
+
                 <iframe src="@fullVideoUrl"
-                        width="325"
-                        height="580"
-                        frameborder="0"
-                        allow="fullscreen; autoplay"
-                        scrolling="no"
-                        class="d-flex justify-content-center align-items-center"
-                        style="width: 100%;height: 100%;">
+                    width="325"
+                    height="580"
+                    frameborder="0"
+                    allow="fullscreen; autoplay"
+                    scrolling="no"
+                    class="d-flex justify-content-center align-items-center"
+                    style="width: 100%;height: 90%;">
                 </iframe>
+                <p class="d-flex justify-content-center align-items-center" style="position: static; height: 8%">@VideoLeft @Status</p>
             </div>
         </div>
     </div>
@@ -53,13 +55,13 @@
         {
             if (Math.Abs(swipeLength) >= minSwipeLength)
             {
-                fullVideoUrl = "https://www.tiktok.com/embed/v2/7672441955313290528";
+                LoadNextVideo();
             }
         } else
         {
             if (Math.Abs(swipeLength) >= minSwipeLengthForFullDataReset)
             {
-                fullVideoUrl = "https://www.tiktok.com/embed/v2/7671602797216812310";
+                ResetIDsList();
             }
         }
     }
@@ -70,72 +72,55 @@
     Random rnd = new Random();
     int randomId = 0;
     string contentFilePath = System.IO.Path.Combine(FileSystem.Current.AppDataDirectory, "unwatched.txt");
+    int VideoLeft = 0;
+    string Status = "";
 
 
-    // public void MainPage()
-    // {
-    //     if (File.Exists(contentFilePath))
-    //     {
-    //         string[] data = File.ReadAllLines(contentFilePath).ToArray();
-    //         foreach (var line in data)
-    //         {
-    //             videoIds = videoIds.Append(line).ToArray();
-    //         }
-    //     }
-    //     CountLabel.Text = $"Left: {videoIds.Length}";
-    // }
+    protected override async Task OnInitializedAsync()
+    {
+        if (File.Exists(contentFilePath))
+        {
+            string[] data = await File.ReadAllLinesAsync(contentFilePath);
+            videoIds.AddRange(data);
+        }
+        VideoLeft = videoIds.Count;
+    }
 
 
-    // / <summary>
-    // / Function is called when next video button is pressed
-    // / </summary>
-    // / <param name="sender"></param>
-    // / <param name="e"></param>
-    // private void NextVideoButton_Clicked(object sender, EventArgs e)
-    // {
-    //     if (videoIds.Length < 1)  Over here checks if there is no video link in videoIds
-    //     {
-    //         If there is no link in array it calls file dialog to fill videoIds
-    //         PickVideosFile(PickOptions.Default);
-    //     }
-    //     else
-    //     {
-    //         If there is at least one link it will pick one random
-    //         randomId = rnd.Next(videoIds.Length);
+    private async void LoadNextVideo()
+    {
+        if (videoIds.Count < 1) // Over here checks if there is no video link in videoIds
+        {
+            // If there is no link in array it calls file dialog to fill videoIds
+            Status = "Picking video";
+            await PickVideosFile(PickOptions.Default);
+            Status = "Loading finished";
+        }
+        else
+        {
+            // If there is at least one link it will pick one random
+            randomId = rnd.Next(videoIds.Count);
 
-    //         Here it assigns new url for webview
-    //         MainWebView.Source = $"https:www.tiktok.com/embed/{videoIds[randomId]}";
+            // Here it assigns new url for webview
+            fullVideoUrl = baseVideoUrl + $"{videoIds[randomId]}";
 
-    //         Here it saves curent video Id and deletes it from array to avoid reiterance
-    //         curentvideoID = videoIds[randomId];
-    //         videoIds = videoIds.Where(url => url != videoIds[randomId]).ToArray();
-    //         CountLabel.Text = $"Left: {videoIds.Length}";
-    //         Task.Run(SaveData);
-    //     }
-    // }
+            // Here it deletes curent video id from array to avoid reiterance
+            // videoIds = videoIds.Where(url => url != videoIds[randomId]).ToList();
+            videoIds.RemoveAt(randomId);
+            Task.Run(SaveData);
 
-
-    // / <summary>
-    // / Function is called when delete video button is pressed
-    // / </summary>
-    // / <param name="sender"></param>
-    // / <param name="e"></param>
-    // private void DeleteVideoButton_Clicked(object sender, EventArgs e)
-    // {
-    //     File.WriteAllText(contentFilePath, "");
-    //     videoIds = [];
-    // }
+            Status = "";
+        }
+        VideoLeft = videoIds.Count;
+    }
 
 
-    // / <summary>
-    // / Function is called when reload button is pressed. It will set link to last embed video Id saved in curentvideoID
-    // / </summary>
-    // / <param name="sender"></param>
-    // / <param name="e"></param>
-    // private void ReloadVideoButton_Clicked(object sender, EventArgs e)
-    // {
-    //     MainWebView.Source = $"https:www.tiktok.com/embed/{curentvideoID}";
-    // }
+    private void ResetIDsList()
+    {
+        File.WriteAllText(contentFilePath, "");
+        videoIds = new List<string>{ };
+        VideoLeft = 0;
+    }
 
 
     // <summary>
@@ -152,14 +137,27 @@
             {
                 if (result.FileName.EndsWith("txt", StringComparison.OrdinalIgnoreCase))
                 {
-                    foreach (var line in File.ReadLines(result.FullPath))
-                    {
-                        if (line.Contains("https://www.tiktokv.com/share/video/"))
+                    Status = "Loading data...";
+                    const string prefix = "https://www.tiktokv.com/share/video/";
+                    var newVideoIds = File.ReadLines(result.FullPath)
+                        .Where(line => line.Contains(prefix))
+                        .Select(line =>
                         {
-                            videoIds = videoIds.Append(line.Replace("https://www.tiktokv.com/share/video/", "").Replace("/", "")).ToList();
-                        }
-                    }
+                            int startPos = line.IndexOf(prefix) + prefix.Length;
+                            return line.AsSpan(startPos).TrimEnd('/').ToString();
+                        });
+
+                    videoIds.AddRange(newVideoIds);
+                    VideoLeft = videoIds.Count;
+                    Status = "";
+                } else
+                {
+                    Status = "Wrong file format";
                 }
+            }
+            else
+            {
+                Status = "No file";
             }
 
             return result;
@@ -173,11 +171,9 @@
     }
 
 
-    // public void SaveData()
-    // {
-    //     File.WriteAllText(contentFilePath, "");
-
-
-    //     File.AppendAllLines(contentFilePath, videoIds);
-    // }
+    public void SaveData()
+    {
+        File.WriteAllText(contentFilePath, "");
+        File.AppendAllLines(contentFilePath, videoIds);
+    }
 }
