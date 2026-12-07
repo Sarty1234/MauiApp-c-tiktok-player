@@ -1,4 +1,6 @@
-﻿@page "/"
+﻿
+
+@page "/"
 
 
 
@@ -9,7 +11,7 @@
             <div class="col" style="height: 780px; padding: 10px;" @ontouchstart="TouchStart" @ontouchend="TouchEnd">
                 <div style="position: absolute; top: 70px; left: 120px; width: 270px; height: 520px; z-index: 10;"></div>
 
-                <iframe src="@fullVideoUrl"
+            <iframe src="@activeVideoUrl"
                     width="325"
                     height="580"
                     frameborder="0"
@@ -18,29 +20,31 @@
                     class="d-flex justify-content-center align-items-center"
                     style="width: 100%;height: 90%;">
                 </iframe>
-                <p class="d-flex justify-content-center align-items-center" style="position: static; height: 8%">@VideoLeft @Status</p>
+                <p class="d-flex justify-content-center align-items-center" style="position: static; height: 8%">@Status</p>
             </div>
         </div>
     </div>
 
 
-
+@using Microsoft.Data.Sqlite
 @code {
-    private string baseVideoUrl = "https://www.tiktok.com/embed/v2/";
-    private string fullVideoUrl = "https://www.tiktok.com/embed/v2/7512001022907206968";
+
+    const string templateVideoUrl = "https://www.tiktok.com/embed/v2/{videoID}/";
+    const string templateLinkToVideo = "https://www.tiktokv.com/share/video/{videoID}/";
+    const string contentFileName = "data.db";
+    static string contentFilePath = System.IO.Path.Combine(FileSystem.Current.AppDataDirectory, contentFileName);
+    static string connectionString = $"Data Source={contentFilePath}";
 
 
-    private void NextVideoButtonClick(MouseEventArgs e)
-    {
-        fullVideoUrl = "https://www.tiktok.com/embed/v2/7672441955313290528";
-        PickVideosFile(PickOptions.Default);
-        // StateHasChanged();
-    }
+    // Variables used in page rendering
+    string Status = "";
+    string activeVideoUrl = "https://www.tiktok.com/embed/v2/7512001022907206968/";
+    string originalLinkToVideo = "https://www.tiktokv.com/share/video/7512001022907206968/";
+
 
 
     private double touchStartY;
     private const double minSwipeLength = 130;
-    private const double minSwipeLengthForFullDataReset = 400;
     private void TouchStart(TouchEventArgs e)
     {
         touchStartY = e.Touches[0].ClientY;
@@ -57,123 +61,168 @@
             {
                 LoadNextVideo();
             }
-        } else
-        {
-            if (Math.Abs(swipeLength) >= minSwipeLengthForFullDataReset)
-            {
-                ResetIDsList();
-            }
         }
     }
 
 
-
-    List<string> videoIds = new List<string> { };
-    Random rnd = new Random();
-    int randomId = 0;
-    string contentFilePath = System.IO.Path.Combine(FileSystem.Current.AppDataDirectory, "unwatched.txt");
-    int VideoLeft = 0;
-    string Status = "";
-
-
     protected override async Task OnInitializedAsync()
     {
-        if (File.Exists(contentFilePath))
-        {
-            string[] data = await File.ReadAllLinesAsync(contentFilePath);
-            videoIds.AddRange(data);
-        }
-        VideoLeft = videoIds.Count;
+        VerifyContentFile();
     }
 
 
     private async void LoadNextVideo()
     {
-        if (videoIds.Count < 1) // Over here checks if there is no video link in videoIds
+        string? randomID = await GetNextVideoID();
+        if (!String.IsNullOrEmpty(randomID))
         {
-            // If there is no link in array it calls file dialog to fill videoIds
-            Status = "Picking video";
-            await PickVideosFile(PickOptions.Default);
-            Status = "Loading finished";
+            activeVideoUrl = templateVideoUrl.Replace("{videoID}", randomID);
         }
-        else
-        {
-            // If there is at least one link it will pick one random
-            randomId = rnd.Next(videoIds.Count);
-
-            // Here it assigns new url for webview
-            fullVideoUrl = baseVideoUrl + $"{videoIds[randomId]}";
-
-            // Here it deletes curent video id from array to avoid reiterance
-            // videoIds = videoIds.Where(url => url != videoIds[randomId]).ToList();
-            videoIds.RemoveAt(randomId);
-            Task.Run(SaveData);
-
-            Status = "";
-        }
-        VideoLeft = videoIds.Count;
     }
 
 
-    private void ResetIDsList()
+    private async Task<string?> GetNextVideoID(CancellationToken cancellationToken = default)
     {
-        File.WriteAllText(contentFilePath, "");
-        videoIds = new List<string>{ };
-        VideoLeft = 0;
+        var csb = new SqliteConnectionStringBuilder
+        {
+            DataSource = contentFilePath,
+            Mode = SqliteOpenMode.ReadWrite,
+            Cache = SqliteCacheMode.Shared
+        };
+
+        try
+        {
+            await using var connection = new SqliteConnection(csb.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            await using var commannd = connection.CreateCommand();
+            commannd.CommandText = @"
+                DELETE FROM record
+                WHERE id = (
+                    SELECT id FROM record
+                    ORDER BY id ASC
+                    LIMIT 1
+                )
+                RETURNING url;
+            ";
+
+            await using var reader = await commannd.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+            {
+                return null;
+            }
+
+            var url = reader.IsDBNull(0) ? null : reader.GetString(0);
+            return url;
+        } 
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            Status = $"Something wrong with content file: {ex.Message}";
+            return null;
+        }
     }
 
 
-    // <summary>
-    // This functions opens file dialog and parses all video links saving them in videoIds array
-    // </summary>
-    // <param name="options">File pick options(just use defoult)</param>
-    // <returns></returns>
-    public async Task<FileResult> PickVideosFile(PickOptions options)
+    private void DeleteContentFile()
     {
+        if (File.Exists(contentFilePath))
+        {
+            File.Delete(contentFilePath);
+        }
+
+        Status = "Deleted content file.";
+    }
+
+
+    public async Task<bool> LoadContentFile()
+    {
+        PickOptions options = PickOptions.Default;
+
         try
         {
             var result = await FilePicker.Default.PickAsync(options);
             if (result != null)
             {
-                if (result.FileName.EndsWith("txt", StringComparison.OrdinalIgnoreCase))
+                if (result.FileName.EndsWith("db", StringComparison.OrdinalIgnoreCase))
                 {
                     Status = "Loading data...";
-                    const string prefix = "https://www.tiktokv.com/share/video/";
-                    var newVideoIds = File.ReadLines(result.FullPath)
-                        .Where(line => line.Contains(prefix))
-                        .Select(line =>
-                        {
-                            int startPos = line.IndexOf(prefix) + prefix.Length;
-                            return line.AsSpan(startPos).TrimEnd('/').ToString();
-                        });
+                    File.Copy(result.FileName, contentFilePath);
 
-                    videoIds.AddRange(newVideoIds);
-                    VideoLeft = videoIds.Count;
-                    Status = "";
+                    Status = "Verifying data...";
+                    VerifyContentFile();
+
+                    return true;
                 } else
                 {
-                    Status = "Wrong file format";
+                    Status = "Picked file with wrong format.";
                 }
             }
             else
             {
-                Status = "No file";
+                Status = "No file picked.";
             }
-
-            return result;
         }
         catch (Exception ex)
         {
-            Application.Current.MainPage.DisplayAlert("Alert", "Something went wrong", "ok");
+            Application.Current.MainPage.DisplayAlert("Alert", "Something went wrong", "OK");
         }
 
-        return null;
+        return false;
     }
 
 
-    public void SaveData()
+    private async Task<bool> VerifyContentFile(CancellationToken cancellationToken = default)
     {
-        File.WriteAllText(contentFilePath, "");
-        File.AppendAllLines(contentFilePath, videoIds);
+        if (!File.Exists(contentFilePath))
+        {
+            Status = "No content file detected.";
+            return false;
+        }
+
+        var csb = new SqliteConnectionStringBuilder
+        {
+            DataSource = contentFilePath,
+            Mode = SqliteOpenMode.ReadWrite,
+            Cache = SqliteCacheMode.Shared
+        };
+
+        try
+        {
+            await using var connection = new SqliteConnection(csb.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            await using var commannd = connection.CreateCommand();
+            commannd.CommandText = @"SELECT COUNT(url) FROM record;";
+
+            object? result = await commannd.ExecuteScalarAsync(cancellationToken);
+            if (result is null or DBNull)
+            {
+                Status = "Content file returned null object.";
+                return false;
+            }
+
+            long urlListLength = Convert.ToInt64(result);
+            if (urlListLength <= 0)
+            {
+                Status = "Content file does not have any records.";
+                return false;
+            }
+
+            return true;
+        } 
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            Status = $"Something wrong with content file: {ex.Message}";
+            return false;
+        }
     }
 }
+
