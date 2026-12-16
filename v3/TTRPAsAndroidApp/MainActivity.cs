@@ -11,15 +11,17 @@ namespace TTRPAsAndroidApp
         protected override void OnCreate(Bundle? savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
+            SetContentView(Resource.Layout.activity_main);
 
 
-            Button? bbbButton = FindViewById<Button>(Resource.Id.LoadNextVideoButton);
-            if (bbbButton is not null)
+            Button? LoadNextVideoButton = FindViewById<Button>(Resource.Id.LoadNextVideoButton);
+            if (LoadNextVideoButton is not null)
             {
-                bbbButton.Click += (_, _) =>
+                LoadNextVideoButton.Click += (_, _) =>
                 {
                     var uri = Android.Net.Uri.Parse("https://www.tiktok.com/share/video/7712590889549352231/");
                     var intent = new Intent(Intent.ActionView, uri);
+                    intent.AddFlags(ActivityFlags.NewTask);
                     StartActivity(intent);
                 };
             }
