@@ -9,20 +9,10 @@
     <div class="col">
         <div class="row">
             <div class="col" style="height: 780px; padding: 10px;" @ontouchstart="TouchStart" @ontouchend="TouchEnd">
-                <div style="position: absolute; top: 70px; left: 120px; width: 270px; height: 520px; z-index: 10;"></div>
-
-                @* <iframe src="@activeVideoUrl"
-                        width="325"
-                        height="580"
-                        frameborder="0"
-                        allow="fullscreen; autoplay"
-                        scrolling="no"
-                        class="d-flex justify-content-center align-items-center"
-                        style="width: 100%;height: 90%;">
-                </iframe> *@
                 <iframe height="578" 
                     width="325" 
-                    src="https://www.tiktok.com/player/v1/7512001022907206968?music_info=1&description=1&autoplay=1&muted=1&embed_from=embed_page" 
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    src="@activeVideoUrl"
                     frameborder="0" 
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share" 
                     title="" 
@@ -37,24 +27,13 @@
         </div>
     </div>
 
-    @* <div id="TikTok" style="background: var(--bs-primary);width: 300px;height: 500px;margin-bottom: 150px;">
-        <iframe src="@activeVideoUrl"
-                width="325"
-                height="580"
-                frameborder="0"
-                allow="fullscreen; autoplay"
-                scrolling="no"
-                class="d-flex justify-content-center align-items-center"
-                style="width: 100%;height: 90%;">
-        </iframe>
-        <p class="d-flex justify-content-center align-items-center" style="position: static; height: 8%">
-            @Status
-        </p>
-    </div> *@
     <div id="Buttons" class="position-fixed bottom-0 d-flex align-items-stretch gap-0" style="width: 90%;height: 80px;margin-top: -5px;padding: 0px;padding-bottom: 10px;">
-        <button class="btn btn-primary" type="button" style="height: 100%;font-weight: bold;font-size: 22px;width: auto;margin: 5px;border-radius: 10px;border-top-right-radius: 0;border-bottom-right-radius: 0;padding: 0;padding-right: 10px;margin-right: 0;background: var(--bs-secondary);border-width: 2px;border-color: var(--bs-dark);border-right-width: 0px;padding-left: 10px;">
-            Show
+        <form asp-page-handler="ShowButton" method="post">
+            <button class="btn btn-primary" type="button" style="height: 100%;font-weight: bold;font-size: 22px;width: auto;margin: 5px;border-radius: 10px;border-top-right-radius: 0;border-bottom-right-radius: 0;padding: 0;padding-right: 10px;margin-right: 0;background: var(--bs-secondary);border-width: 2px;border-color: var(--bs-dark);border-right-width: 0px;padding-left: 10px;">
+                Show
             </button>
+        </form>
+        
         <button class="btn btn-primary flex-fill" type="button" style="height: 100%;font-weight: bold;font-size: 22px;margin: 5px;margin-right: 0;margin-left: 0;padding: 0;border-radius: 0;background: var(--bs-secondary);border-width: 2px;border-color: var(--bs-dark);">
             Next
         </button>
@@ -107,7 +86,51 @@
 
     protected override async Task OnInitializedAsync()
     {
-        VerifyContentFile();
+        await OpenTikTokVideoAsync("7512001022907206968");
+
+         await VerifyContentFile();
+    }
+
+
+    public static async Task OpenTikTokVideoAsync(string videoId)
+    {
+    #if ANDROID
+        var context = Android.App.Application.Context;
+
+        // 1. Try direct TikTok app scheme first (works with numeric video ID)
+        var appUri = Android.Net.Uri.Parse($"snssdk1233://aweme/detail/{videoId}");
+        var appIntent = new Android.Content.Intent(Android.Content.Intent.ActionView, appUri);
+        appIntent.AddFlags(Android.Content.ActivityFlags.NewTask);
+
+        try
+        {
+            context.StartActivity(appIntent);
+            return;
+        }
+        catch (Android.Content.ActivityNotFoundException)
+        {
+            // TikTok app not installed or scheme unsupported; try HTTPS app link next
+        }
+
+        // 2. Try standard HTTPS share URL (Android App Links will route to TikTok if installed)
+        var webUri = Android.Net.Uri.Parse($"https://www.tiktokv.com/share/video/{videoId}/");
+        var webIntent = new Android.Content.Intent(Android.Content.Intent.ActionView, webUri);
+        webIntent.AddFlags(Android.Content.ActivityFlags.NewTask);
+
+        try
+        {
+            context.StartActivity(webIntent);
+            return;
+        }
+        catch (Android.Content.ActivityNotFoundException)
+        {
+            // Fallback to MAUI Browser launcher
+        }
+    #endif
+
+    await Browser.Default.OpenAsync(
+        $"https://www.tiktokv.com/share/video/{videoId}/",
+        BrowserLaunchMode.External);
     }
 
 

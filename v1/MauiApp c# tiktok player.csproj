@@ -47,7 +47,7 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net9.0-android|AnyCPU'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
-	  <AndroidKeyStore>True</AndroidKeyStore>
+	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <AndroidSigningStorePass>vsif2008</AndroidSigningStorePass>
 	  <ApplicationId>com.svp.ttrp</ApplicationId>
 	  <ApplicationTitle>TTRP</ApplicationTitle>
@@ -57,7 +57,7 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net9.0-android|x64'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
-	  <AndroidKeyStore>True</AndroidKeyStore>
+	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <AndroidSigningStorePass>vsif2008</AndroidSigningStorePass>
 	  <ApplicationId>com.svp.ttrp</ApplicationId>
 	  <ApplicationTitle>TTRP</ApplicationTitle>
@@ -67,7 +67,7 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net9.0-android|ARM64'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
-	  <AndroidKeyStore>True</AndroidKeyStore>
+	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <AndroidSigningStorePass>vsif2008</AndroidSigningStorePass>
 	  <ApplicationId>com.svp.ttrp</ApplicationId>
 	  <ApplicationTitle>TTRP</ApplicationTitle>
@@ -76,7 +76,7 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net9.0-android|AnyCPU'">
-	  <AndroidKeyStore>True</AndroidKeyStore>
+	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <AndroidSigningStorePass>vsif2008</AndroidSigningStorePass>
 	  <ApplicationId>com.svp.ttrp</ApplicationId>
 	  <ApplicationTitle>TTRP</ApplicationTitle>
@@ -86,7 +86,7 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net9.0-android|x64'">
-	  <AndroidKeyStore>True</AndroidKeyStore>
+	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <AndroidSigningStorePass>vsif2008</AndroidSigningStorePass>
 	  <ApplicationId>com.svp.ttrp</ApplicationId>
 	  <ApplicationTitle>TTRP</ApplicationTitle>
@@ -96,7 +96,7 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net9.0-android|ARM64'">
-	  <AndroidKeyStore>True</AndroidKeyStore>
+	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <AndroidSigningStorePass>vsif2008</AndroidSigningStorePass>
 	  <ApplicationId>com.svp.ttrp</ApplicationId>
 	  <ApplicationTitle>TTRP</ApplicationTitle>

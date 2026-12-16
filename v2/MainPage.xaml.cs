@@ -1,4 +1,6 @@
-﻿namespace TTRP
+﻿using Microsoft.AspNetCore.Components.WebView;
+
+namespace TTRP
 {
     public partial class MainPage : ContentPage
     {
