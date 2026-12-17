@@ -1,6 +1,8 @@
 <resources>
-    <string name="app_name">TTRPAsAndroidApp</string>
+    <string name="app_name">TTRP</string>
     <string name="app_text">Hello, Android!</string>
-	<string name="LoadNextVideoButton_text">Click me!</string>
+	<string name="ready">Ready</string>
+	<string name="LoadNextVideoButton_text">Next video</string>
+	<string name="LoadContentDatabaseButton_text">Load content</string>
 	
 </resources>
